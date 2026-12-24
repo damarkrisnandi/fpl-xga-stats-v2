@@ -5,6 +5,7 @@ import AppFailedToFetch from "./AppFailedToFetch";
 import AppInputMyTeam from "./AppInputMyTeam";
 import AppNextFixtures, { AppCurrentFixtures } from "./AppNextFixtures";
 import AppSpinner from "./AppSpinner";
+import AppSuggestedTransfers from "./AppSuggestedTransfers";
 
 import {
   getExpectedPoints,
@@ -372,6 +373,19 @@ const AppMyTeamContent = () => {
           </div>
 
         </div>
+      )}
+
+      {manager && picks?.entry_history && Array.isArray(picks.picks) && currentEvent.id < 38 && (
+        <AppSuggestedTransfers
+          key={`${manager.id}-${picks.entry_history.event}`}
+          bootstrap={bootstrap}
+          bootstrapHistory={bootstrapHist}
+          fixtures={fixtures}
+          last5={last5}
+          currentEvent={currentEvent}
+          picks={picks}
+          managerId={manager.id}
+        />
       )}
 
       {/* chip usage indicator */}

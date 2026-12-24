@@ -10,7 +10,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "next lint",
-    "test": "node --test --experimental-test-coverage --test-coverage-include=utils/expected-points.ts --test-coverage-include=utils/last-five-gameweeks.ts --test-coverage-include=utils/lineup.ts --test-coverage-include=services/cache.ts --test-coverage-lines=80 --test-coverage-branches=80 tests/*.test.mjs"
+    "test": "node --test --experimental-test-coverage --test-coverage-include=utils/expected-points.ts --test-coverage-include=utils/last-five-gameweeks.ts --test-coverage-include=utils/lineup.ts --test-coverage-include=utils/suggested-transfers.ts --test-coverage-include=services/cache.ts --test-coverage-lines=80 --test-coverage-branches=80 tests/*.test.mjs"
   },
   "dependencies": {
     "@radix-ui/react-accordion": "^1.2.2",
