@@ -13,9 +13,6 @@ import {
   previousSeason
 } from "@/utils";
 import {
-  QueryClient
-} from "@tanstack/react-query";
-import {
   Check,
   ChevronLeft,
   ChevronRight,
@@ -24,7 +21,7 @@ import {
 } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Button } from "../ui/button";
 import {
   Card,
@@ -54,7 +51,6 @@ import AppNextFixtures from "./AppNextFixtures";
 
 
 const AppElements = (_props: any) => {
-  const _queryClient = new QueryClient();
   const { bootstrap, isLoadingBootstrap, errorBootstrap } = useBootstrap();
   const { bootstrapHist, isLoadingBootstrapHist, errorBootstrapHist } = useBootstrapHist({ season: previousSeason })
   const { fixtures, isLoadingFixtures, errorFixtures } = useFixtures();
@@ -68,8 +64,6 @@ const AppElements = (_props: any) => {
   const [filterByPosition, setFilterByPosition] = useState<number | null>(null);
   const [currentPage, setCurrentPage] = useState<number>(1);
   const [itemsPerPage, setItemsPerPage] = useState<number>(20);
-
-  const [columns, setColumns] = useState<any[]>([])
 
   const getCumulativeNextXp = (element: any) => {
     let xpt = 0;
@@ -87,103 +81,6 @@ const AppElements = (_props: any) => {
     xpt = xps.reduce((a, b) => a + b, 0);
     return xpt;
   }
-  useEffect(() => {
-    if (columns.length == 0 && fixtures && fixtures.length > 0 && last5 && last5.length > 0) {
-      setColumns(
-        [
-          {
-            header: 'Name',
-            field: 'web_name',
-            class_td: '',
-            isTransform: false,
-            transform: (el: any) => el.web_name,
-            type: 'name',
-            isRender: true,
-          },
-          {
-            header: '%',
-            field: 'selected_by_percent',
-            class_td: '',
-            isTransform: true,
-            transform: (el: any) => el.selected_by_percent + '%',
-            isRender: false,
-            render: (_el: any) => null
-          },
-          {
-            header: 'Next',
-            field: '',
-            class_td: '',
-            isTransform: false,
-            transform: (el: any) => el.id,
-            isRender: true,
-            type: 'nextFixtures'
-          },
-          {
-            header: 'xP' + ((currentEvent?.id || 0) + 1),
-            field: '',
-            class_td: '',
-            isTransform: true,
-            transform: (el: any) => getExpectedPoints(
-              el,
-              (currentEvent?.id || 0),
-              1,
-              fixtures,
-              bootstrap?.teams,
-              bootstrapHist?.elements?.find((elh: any) => elh.code == el.code),
-              last5
-            ).toFixed(2),
-            isRender: false,
-            render: (_el: any) => null
-          },
-          {
-            header: 'xP' + ((currentEvent?.id || 0) + 2),
-            field: '',
-            class_td: '',
-            isTransform: true,
-            transform: (el: any) => getExpectedPoints(
-              el,
-              (currentEvent?.id || 0),
-              2,
-              fixtures,
-              bootstrap?.teams,
-              bootstrapHist?.elements?.find((elh: any) => elh.code == el.code),
-              last5
-            ).toFixed(2),
-            isRender: false,
-            render: (_el: any) => null
-          },
-          {
-            header: 'xP' + ((currentEvent?.id || 0) + 3),
-            field: '',
-            class_td: '',
-            isTransform: true,
-            transform: (el: any) => getExpectedPoints(
-              el,
-              (currentEvent?.id || 0),
-              3,
-              fixtures,
-              bootstrap?.teams,
-              bootstrapHist?.elements?.find((elh: any) => elh.code == el.code),
-              last5
-            ).toFixed(2),
-            isRender: false,
-            render: (_el: any) => null
-          },
-          {
-            header: 'Action',
-            field: '',
-            class_td: '',
-            isTransform: false,
-            transform: (el: any) => el.web_name,
-            type: 'action',
-            isRender: true,
-          },
-        ]
-      )
-    }
-  }, [bootstrap, bootstrapHist, currentEvent, fixtures, last5])
-
-
   if (isLoadingBootstrap || isLoadingBootstrapHist || isLoadingFixtures || isLoadingLast5) {
     return (
       <Card className="w-11/12 md:w-10/12 lg:w-7/12">
@@ -211,12 +108,14 @@ const AppElements = (_props: any) => {
           teams={bootstrap?.teams}
           onValueChangeTeam={(value: any) => {
             setFilterByTeam(value ? Number(value) : null);
+            setCurrentPage(1);
           }}
           className="mb-2"
         />
         <SelectPosition
           onValueChangePosition={(value: any) => {
             setFilterByPosition(value ? Number(value) : null);
+            setCurrentPage(1);
           }}
           className="mb-2"
         />
@@ -248,13 +147,14 @@ const AppElements = (_props: any) => {
           {(() => {
             // Filter and sort elements
             const filteredElements = bootstrap.elements
-              .toSorted(
-                (a: any, b: any) =>
-                  currentEvent?.id < 38 ? (getCumulativeNextXp(b) - getCumulativeNextXp(a)) :
-                    (b.total_points - a.total_points)
-              )
               .filter((el: any) => filterByTeam ? el.team === filterByTeam : true)
-              .filter((el: any) => filterByPosition ? el.element_type === filterByPosition : true);
+              .filter((el: any) => filterByPosition ? el.element_type === filterByPosition : true)
+              .map((element: any) => ({
+                element,
+                score: currentEvent?.id < 38 ? getCumulativeNextXp(element) : element.total_points,
+              }))
+              .sort((a: any, b: any) => b.score - a.score)
+              .map(({ element }: any) => element);
 
             // Calculate pagination
             const indexOfLastItem = currentPage * itemsPerPage;

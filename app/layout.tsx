@@ -1,11 +1,8 @@
 import type { Metadata } from "next";
-import { Inter } from "next/font/google";
 import "./globals.css";
 import AppHeader from "@/components/main/AppHeader";
 import AppFooter from "@/components/main/AppFooter";
 import AppSideBar from "@/components/main/AppSidebar";
-
-const inter = Inter({ subsets: ["latin"] });
 
 export const metadata: Metadata = {
   title: "FantasyXGA",
