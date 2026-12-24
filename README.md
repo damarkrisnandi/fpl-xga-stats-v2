@@ -39,4 +39,4 @@ npx tsc --noEmit
 npm run build
 ```
 
-`npm test` menggunakan test runner bawaan Node.js dan mewajibkan cakupan minimal 80% baris dan cabang untuk **modul xP, pemilihan gameweek, dan pengurutan susunan**, bukan seluruh aplikasi. Pengujian juga memeriksa hasil optimisasi wildcard dan starting eleven.
+`npm test` menggunakan test runner bawaan Node.js dan mewajibkan cakupan minimal 80% baris dan cabang untuk **modul xP, pemilihan gameweek, pengurutan susunan, dan cache**, bukan seluruh aplikasi. Pengujian juga memeriksa hasil optimisasi wildcard dan starting eleven.
