@@ -23,6 +23,7 @@ Angka xP adalah **estimasi rata-rata poin**, bukan prediksi pasti atau angka res
 - Tingkat kesulitan fixture (FDR) kandang/tandang menyesuaikan komponen menyerang dan bertahan. Setiap pertandingan dihitung secara independen lalu dijumlahkan untuk double gameweek; blank gameweek bernilai nol.
 - Tampilan detail menyebutkan lawan, total xP gameweek berikutnya, menit, xG, xA, dan status pemain jika bermasalah. Gunakan bersama informasi cedera, rotasi, harga, dan berita tim sebelum mengambil keputusan transfer atau kapten.
 - Wildcard memilih skuad 15 pemain sesuai anggaran dan kuota posisi, lalu memilih 11 starter dengan formasi legal. Starter diurutkan GKP–DEF–MID–FWD; kiper cadangan ditampilkan pertama di bench, diikuti pemain lapangan berdasarkan xP. Karena optimisasi dilakukan dalam dua tahap, skuad tersebut belum tentu memberikan starting eleven terbaik secara global.
+- Di My Team, Suggested Transfer menampilkan hingga lima alternatif satu transfer dengan peningkatan xP pemain terbesar untuk tiga gameweek mendatang. Kandidat harus memiliki posisi yang sama, belum dimiliki, tersedia, terjangkau, dan tidak melanggar batas tiga pemain per klub. Rekomendasi hanya simulasi, bukan transfer yang dikirim ke FPL; selisih xP pemain bukan proyeksi peningkatan starting XI dan tidak termasuk kapten, auto-sub, free transfer, atau penalti hit. Skuad dan bank menggunakan snapshot deadline terakhir, bukan transfer terbaru. Jika snapshot menggunakan Free Hit, rekomendasi dinonaktifkan karena skuad setelah chip berakhir bisa berbeda. Harga jual otomatis adalah estimasi jika harga aktual tidak disediakan API; periksa skuad dan masukkan harga jual serta bank aktual di FPL sebelum mengambil keputusan.
 
 ### Batasan
 
@@ -39,4 +40,4 @@ npx tsc --noEmit
 npm run build
 ```
 
-`npm test` menggunakan test runner bawaan Node.js dan mewajibkan cakupan minimal 80% baris dan cabang untuk **modul xP, pemilihan gameweek, pengurutan susunan, dan cache**, bukan seluruh aplikasi. Pengujian juga memeriksa hasil optimisasi wildcard dan starting eleven.
+`npm test` menggunakan test runner bawaan Node.js dan mewajibkan cakupan minimal 80% baris dan cabang untuk **modul xP, pemilihan gameweek, pengurutan susunan, suggested transfer, dan cache**, bukan seluruh aplikasi. Pengujian juga memeriksa hasil optimisasi wildcard dan starting eleven.

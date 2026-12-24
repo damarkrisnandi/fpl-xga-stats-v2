@@ -32,6 +32,7 @@ export type PlayerPicked = {
     is_captain: boolean;
     is_vice_captain: boolean;
     element_type: number;
+    selling_price?: number;
 
     web_name?: string;
     photo?: string;
