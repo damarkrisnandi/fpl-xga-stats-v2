@@ -2,6 +2,7 @@ import type { StatIdentifier } from "./fixture";
 import type { XPoint } from "./xp";
 
 export type LiveEvent = {
+    event?: number;
     elements: Array<{
         id: number;
         stats: LiveEventStat;

@@ -1,48 +1,42 @@
-This is a [Next.js](https://nextjs.org/) project bootstrapped with
-[`create-next-app`](https://github.com/vercel/next.js/tree/canary/packages/create-next-app).
+# FPL xGA Stats
 
-## Getting Started
+Aplikasi analisis Fantasy Premier League untuk melihat statistik pemain, jadwal, dan proyeksi expected points (xP). Halaman detail pemain menampilkan ringkasan tertulis berdasarkan data dan jadwal yang tersedia.
 
-First, run the development server:
+## Menjalankan proyek
+
+Gunakan Node.js 24 atau lebih baru dan npm:
 
 ```bash
+npm ci
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the
-result.
+Buka [http://localhost:3000](http://localhost:3000). Data diambil melalui layanan proxy FPL dan arsip yang dikonfigurasi di `services/index.ts`; koneksi internet diperlukan.
 
-You can start editing the page by modifying `app/page.tsx`. The page
-auto-updates as you edit the file.
+## Cara membaca analisis xP
 
-This project uses
-[`next/font`](https://nextjs.org/docs/basic-features/font-optimization) to
-automatically optimize and load Inter, a custom Google Font.
+Angka xP adalah **estimasi rata-rata poin**, bukan prediksi pasti atau angka resmi FPL. Model di `utils/expected-points.ts` menggunakan statistik FPL musim berjalan dan, jika tersedia, statistik musim sebelumnya serta hingga lima gameweek terakhir yang sudah selesai.
 
-## Learn More
+- xG dan xA per 90 menit dikonversi menjadi poin gol sesuai posisi dan poin assist; statistik musim lalu berbobot 15% jika tersedia. Statistik lima gameweek terakhir ditambahkan dengan bobot hingga 50%, bergantung pada jumlah menitnya.
+- Menit, start, dan jumlah pertandingan tim digunakan untuk memperkirakan peluang bermain dan mencapai 60 menit. Peluang ketersediaan FPL diterapkan sekali. Jika status diragukan tanpa persentase, model memakai asumsi 50%.
+- Clean sheet diperkirakan dari xGC menggunakan asumsi distribusi Poisson; pengurangan gol kebobolan hanya untuk kiper dan bek. Penyelamatan kiper, bonus historis, kartu, gol bunuh diri, serta penalti yang diselamatkan/digagalkan juga diperhitungkan.
+- Tingkat kesulitan fixture (FDR) kandang/tandang menyesuaikan komponen menyerang dan bertahan. Setiap pertandingan dihitung secara independen lalu dijumlahkan untuk double gameweek; blank gameweek bernilai nol.
+- Tampilan detail menyebutkan lawan, total xP gameweek berikutnya, menit, xG, xA, dan status pemain jika bermasalah. Gunakan bersama informasi cedera, rotasi, harga, dan berita tim sebelum mengambil keputusan transfer atau kapten.
+- Wildcard memilih skuad 15 pemain sesuai anggaran dan kuota posisi, lalu memilih 11 starter dengan formasi legal. Starter diurutkan GKP–DEF–MID–FWD; kiper cadangan ditampilkan pertama di bench, diikuti pemain lapangan berdasarkan xP. Karena optimisasi dilakukan dalam dua tahap, skuad tersebut belum tentu memberikan starting eleven terbaik secara global.
 
-To learn more about Next.js, take a look at the following resources:
+### Batasan
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js
-  features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+Bobot form, menit bermain, probabilitas clean sheet, dan penyesuaian FDR adalah heuristik yang belum dikalibrasi atau diuji terhadap hasil historis; nilainya tidak menjamin akurasi prediksi. Peluang clean sheet dan jumlah penyelamatan dimodelkan secara sederhana. Poin kontribusi defensif tidak diproyeksikan karena statistik agregat gameweek tidak cukup untuk menghitung peluang ambang per pertandingan dengan andal. Data yang minim dapat menghasilkan estimasi yang tidak stabil; pemain tanpa menit musim ini mendapat xP nol. Peluang untuk gameweek setelah berikutnya menggunakan estimasi ketersediaan gameweek berikutnya sebagai pendekatan.
 
-You can check out
-[the Next.js GitHub repository](https://github.com/vercel/next.js/) - your
-feedback and contributions are welcome!
+Angka untuk gameweek yang telah lewat dihitung ulang menggunakan data yang tersedia **sekarang**, bukan rekaman proyeksi sebelum deadline; jangan gunakan perbandingan historis tersebut untuk mengukur akurasi model. Statistik musim berjalan dapat mencakup pertandingan yang sedang berlangsung. Jadwal yang belum diumumkan dianggap tidak ada fixture, sehingga xP untuk gameweek tersebut nol. Musim arsip saat ini dikonfigurasi melalui `previousSeason` di `utils/index.ts`.
 
-## Deploy on Vercel
+## Pemeriksaan
 
-The easiest way to deploy your Next.js app is to use the
-[Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme)
-from the creators of Next.js.
+```bash
+npm test
+npm run lint
+npx tsc --noEmit
+npm run build
+```
 
-Check out our
-[Next.js deployment documentation](https://nextjs.org/docs/deployment) for more
-details.
+`npm test` menggunakan test runner bawaan Node.js dan mewajibkan cakupan minimal 80% baris dan cabang untuk **modul xP, pemilihan gameweek, pengurutan susunan, dan cache**, bukan seluruh aplikasi. Pengujian juga memeriksa hasil optimisasi wildcard dan starting eleven.

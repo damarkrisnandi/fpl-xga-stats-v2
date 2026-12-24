@@ -75,6 +75,17 @@ const AppElementSummaryContent = (props: any) => {
       (fix.team_h == elementMapping().team ||
         fix.team_a == elementMapping().team)
     );
+  const player = elementMapping();
+  if (!player) return <AppFailedToFetch />;
+  const history = bootstrapHist?.elements.find((el: any) => el.code === player.code);
+  const nextGameweek = currentEvent.id + 1;
+  const nextFixtures = getNextFixtures();
+  const nextXP = getExpectedPoints(player, currentEvent.id, 1, fixtures, bootstrap.teams, history, last5);
+  const opponents = nextFixtures.map((fixture: any) => {
+    const isHome = fixture.team_h === player.team;
+    const opponent = bootstrap.teams.find((team: any) => team.id === (isHome ? fixture.team_a : fixture.team_h));
+    return `${opponent?.short_name ?? "?"} (${isHome ? "H" : "A"})`;
+  }).join(", ");
 
   return (
     <div className="w-11/12 md:w-10/12 lg:w-7/12">
@@ -245,9 +256,14 @@ const AppElementSummaryContent = (props: any) => {
           </div>
         </div>
 
-        <SquareExtendCard className="w-full bg-slate-200">
+        <SquareExtendCard className="w-full h-auto md:h-auto bg-slate-200">
           <p className="text-sm md:text-lg font-semibold px-3 pt-3">Expected Points (xP) per Gameweek</p>
-          <p className="text-xs md:text-md px-3 pb-3">Based on Fixture Difficulty, Home/Away, Team Strength, Player Form, and more factors</p>
+          <p className="text-xs md:text-md px-3 pb-3">
+            {nextGameweek > 38 ? "Musim telah berakhir; tidak ada proyeksi gameweek berikutnya." :
+              nextFixtures.length === 0 ? `${player.web_name} tidak memiliki fixture terjadwal pada GW${nextGameweek}, sehingga proyeksinya 0 poin.` :
+              `${player.web_name} diproyeksikan ${nextXP.toFixed(2)} poin pada GW${nextGameweek} melawan ${opponents}. Musim ini ia bermain ${player.minutes} menit dengan xG ${Number(player.expected_goals || 0).toFixed(2)} dan xA ${Number(player.expected_assists || 0).toFixed(2)}.${player.status !== "a" ? ` Perhatikan status pemain: ${player.news || "ketersediaan belum pasti"}.` : ""}`}
+            {" "}Proyeksi adalah estimasi, bukan jaminan. Angka untuk GW yang sudah berlalu dihitung ulang memakai data saat ini, bukan prediksi yang dibuat sebelum deadline.
+          </p>
         </SquareExtendCard>
         <div className="flex flex-wrap justify-center">
           {

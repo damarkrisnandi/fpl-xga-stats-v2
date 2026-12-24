@@ -50,23 +50,13 @@ const AppWildCardNextFixtures = () => {
   } = useQuery({
     queryKey: ["dataView"],
     queryFn: () => {
-      const wildCardDraft = optimizationProcess({
+      return optimizationProcess({
         bootstrap: bootstrap!,
         bootstrapHistory: bootstrapHist!,
         fixtures,
         last5,
-        picksData: undefined,
         deltaEvent: 1
       });
-      const wildcardPicks = optimizationProcess({
-        bootstrap: bootstrap!,
-        bootstrapHistory: bootstrapHist!,
-        fixtures,
-        last5,
-        picksData: { picks: wildCardDraft } as any,
-        deltaEvent: 1
-      });
-      return wildcardPicks;
     },
     enabled: !!bootstrap && !!bootstrapHist && !!fixtures && !!currentEvent && !!last5,
   });
@@ -131,18 +121,10 @@ const AppWildCardNextFixtures = () => {
         (fix.team_h == element.team || fix.team_a == element.team),
     );
   const getFormation = () => {
-    const defNum = dataView.filter(
-      (dv: any, i: number) =>
-        i < 12 && elementMapping(dv.element).element_type == 2,
-    ).length || 4;
-    const midNum = dataView.filter(
-      (dv: any, i: number) =>
-        i < 12 && elementMapping(dv.element).element_type == 3,
-    ).length || 4;
-    const fwdNum = dataView.filter(
-      (dv: any, i: number) =>
-        i < 12 && elementMapping(dv.element).element_type == 4,
-    ).length || 2;
+    const starters = dataView.filter((player: any) => player.multiplier > 0);
+    const defNum = starters.filter((player: any) => player.element_type === 2).length;
+    const midNum = starters.filter((player: any) => player.element_type === 3).length;
+    const fwdNum = starters.filter((player: any) => player.element_type === 4).length;
 
     return `${defNum}-${midNum}-${fwdNum}`;
   };
