@@ -1,156 +1,116 @@
 "use client";
 
-import {
-  LabelList,
-  Legend,
-  ReferenceLine,
-  ResponsiveContainer,
-  Scatter,
-  ScatterChart,
-  Tooltip,
-  XAxis,
-  YAxis
-} from "recharts";
-
+import { useMemo, useState } from "react";
+import { CartesianGrid, Legend, ResponsiveContainer, Scatter, ScatterChart, Tooltip, XAxis, YAxis } from "recharts";
 import useBootstrap from "@/hooks/use-bootstrap";
 import useBootstrapHist from "@/hooks/use-bootstraphist";
+import useCurrentEvent from "@/hooks/use-currentevent";
 import useFixtures from "@/hooks/use-fixtures";
 import useLastFiveGw from "@/hooks/use-lastfivegw";
+import type { Element } from "@/models/bootstrap";
 import { getExpectedPoints, previousSeason } from "@/utils";
-import { useIsMobile } from "../../hooks/use-mobile";
-import { Element } from "../../models/bootstrap";
+import { chartPlayer, filterChartPlayers, METRICS, type ChartPlayer, type MetricKey } from "@/utils/data-viz";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../ui/card";
 import AppFailedToFetch from "./AppFailedToFetch";
 
-const separateByPosition = [
-  // { label: "FWD",  filter: (el: any) => el.element_type == 4 && el.minutes > 90 && Number(el.points_per_game) > 5, fill: '#8884d8' },
-  { label: "MID", filter: (el: any) => el.element_type == 3, fill: '#82ca9d' },
-  // { label: "DEF",  filter: (el: any) => el.element_type == 2 && el.minutes > 90 && Number(el.points_per_game) > 3, fill: '#ff5b00' },
-  // { label: "GKP", filter: (el:any) => el.element_type == 1 && el.minutes > 90 && Number(el.points_per_game) > 2, fill: '#ff00ff'}
-]
+const POSITIONS = [
+  { id: 1, label: "GKP", color: "#8884d8" },
+  { id: 2, label: "DEF", color: "#ff7300" },
+  { id: 3, label: "MID", color: "#168a53" },
+  { id: 4, label: "FWD", color: "#a3297a" },
+];
 
+const metricLabel = (key: MetricKey) => METRICS.find(metric => metric.key === key)?.label ?? key;
+const isProjection = (key: MetricKey) => key === "xp" || key === "xp3";
 
-const separateByTeam = [
-  { label: "ARS", filter: (el: any) => el.team_code == 3, fill: '#EF0107', code: 3 },
-  { label: "AVL", filter: (el: any) => el.team_code == 7, fill: '#670e36', code: 7 },
-  { label: "BOU", filter: (el: any) => el.team_code == 91, fill: '#DA291C', code: 91 },
-  { label: "BRE", filter: (el: any) => el.team_code == 94, fill: '#EF0007', code: 94 },
-  { label: "BHA", filter: (el: any) => el.team_code == 36, fill: '#0057B8', code: 36 },
-  { label: "CHE", filter: (el: any) => el.team_code == 88, fill: '#034694', code: 88 },
-]
-
-function AppScatterPlot({ dataSeparation, dataX, dataY }: any) {
+export default function AppScatterPlot({ initialX }: { initialX: MetricKey }) {
+  const [xAxis, setXAxis] = useState<MetricKey>(initialX);
+  const [yAxis, setYAxis] = useState<MetricKey>("xp");
+  const [position, setPosition] = useState(0);
+  const [minMinutes, setMinMinutes] = useState(90);
   const { bootstrap, isLoadingBootstrap, errorBootstrap } = useBootstrap();
-  const { bootstrapHist, isLoadingBootstrapHist, errorBootstrapHist } = useBootstrapHist({ season: previousSeason })
-  const { fixtures, isLoadingFixtures, errorFixtures } = useFixtures()
-  const { last5, isLoadingLast5, errorLast5 } = useLastFiveGw({ bootstrap, event: bootstrap?.events.find((evt: any) => evt.is_current), n: 5 });
+  const { bootstrapHist, isLoadingBootstrapHist, errorBootstrapHist } = useBootstrapHist({ season: previousSeason });
+  const { currentEvent, isLoadingCurrentEvent } = useCurrentEvent({ bootstrap });
+  const { fixtures, isLoadingFixtures, errorFixtures } = useFixtures();
+  const { last5, isLoadingLast5, errorLast5 } = useLastFiveGw({ bootstrap, event: currentEvent, n: 5 });
+  const wantsXP = isProjection(xAxis) || isProjection(yAxis);
+  const wantsXP3 = xAxis === "xp3" || yAxis === "xp3";
 
-  const isMobile = useIsMobile();
+  const data = useMemo((): ChartPlayer[] => {
+    if (!bootstrap?.elements) return [];
+    const historyByCode = new Map<number, Element>((bootstrapHist?.elements ?? []).map((player: Element) => [player.code, player]));
+    const eventId: number = currentEvent?.id ?? 0;
+    return bootstrap.elements.map((player: Element) => {
+      let xp: number | null = null;
+      let xp3: number | null = null;
+      if (wantsXP && eventId < 38 && Array.isArray(fixtures)) {
+        const history = historyByCode.get(player.code);
+        xp = getExpectedPoints(player, eventId, 1, fixtures, bootstrap.teams, history, last5);
+        if (wantsXP3) {
+          xp3 = xp + [2, 3].reduce((total, delta) => total + getExpectedPoints(player, eventId, delta, fixtures, bootstrap.teams, history, last5), 0);
+        }
+      }
+      return chartPlayer(player, xp, xp3);
+    });
+  }, [bootstrap, bootstrapHist, currentEvent?.id, fixtures, last5, wantsXP, wantsXP3]);
 
-  if (isLoadingBootstrap || isLoadingBootstrapHist || isLoadingFixtures) {
-    return (
-      <div className="flex justify-center items-center h-screen w-full">
-        <LoaderContainer />
-      </div>
-    );
+  if (isLoadingBootstrap || (wantsXP && (isLoadingBootstrapHist || isLoadingCurrentEvent || isLoadingFixtures || isLoadingLast5))) {
+    return <Card className="w-full"><CardHeader><CardTitle>Loading...</CardTitle></CardHeader></Card>;
   }
-  if (errorBootstrap || errorBootstrapHist || errorFixtures) {
-    return (
-      <div className="flex justify-center items-center h-screen">
-        <AppFailedToFetch />
-      </div>
-    );
-  }
+  if (errorBootstrap || !bootstrap?.elements || (wantsXP && (errorFixtures || !Array.isArray(fixtures)))) return <AppFailedToFetch />;
 
-  const getElementsWithXP = () => bootstrap && bootstrapHist && bootstrap?.elements?.map((el: any) => {
-    return {
-      ...el,
-      xp: getExpectedPoints(
-        el,
-        bootstrap?.events.find((evt: any) => evt.is_current)?.id,
-        1,
-        fixtures,
-        bootstrap?.teams,
-        bootstrapHist?.elements.find((elh: any) => elh.code == el.code),
-        last5
-      ).toFixed(2),
-    }
-  }) || []
-
-
-  const PpGs = getElementsWithXP().map((el: Element) => Number(el.points_per_game)).filter((val: number) => !isNaN(val) && val !== null && val !== undefined)
-  const xpo5s = getElementsWithXP().map((el: Element) => (el.xp ?? 0)).filter((val: number) => !isNaN(val) && val !== null && val !== undefined);
-  const maxPpG = PpGs.length > 0 ? Math.max(...PpGs.map((ppg: number | string) => Number(ppg))) : 0
-  const maxXpo5 = xpo5s.length > 0 ? Math.max(...xpo5s.map((ppg: number | string) => Number(ppg))) : 0
-
-  const bound = Math.ceil(Math.max(maxPpG, maxXpo5));
-
+  const plotted = filterChartPlayers(data, xAxis, yAxis, minMinutes, position);
+  const incompleteData = wantsXP && (errorBootstrapHist || errorLast5 || !Array.isArray(bootstrapHist?.elements));
   return (
     <Card className="w-full">
       <CardHeader>
-        <CardTitle className={isMobile ? "text-lg" : "text-xl"}>Point per game vs Expected points</CardTitle>
-        <CardDescription className={isMobile ? "text-sm" : "text-base"}>
-          Compare each player&apos;s actual points per game to their expected points based on recent performance.
-        </CardDescription>
+        <CardTitle className="text-lg">Compare Players</CardTitle>
+        <CardDescription>Choose axes and hover for details. xP3 covers the next 3 GWs.</CardDescription>
       </CardHeader>
-      <CardContent className={`flex items-center justify-center`}>
-        <ResponsiveContainer
-          width="100%"
-          height={'100%'}
-          aspect={1.0 / 1.0}
-        >
-          <ScatterChart
-            margin={
-              isMobile
-                ? { top: 20, right: 15, left: 10, bottom: 25 }
-                : { top: 40, right: 40, left: 10, bottom: 50 }
-            }
-          >
-            {/* <CartesianGrid strokeDasharray="3 3" /> */}
-            <XAxis {...dataX} domain={[0, Math.ceil(bound)]} />
-            <YAxis {...dataY} domain={[0, Math.ceil(bound)]} />
-
-            <Tooltip cursor={{ strokeDasharray: "3 3" }} />
-            <Legend />
-            <ReferenceLine
-              segment={[
-                { x: 0, y: 0 },
-                { x: bound, y: bound }
-              ]}
-              stroke="red"
-              strokeDasharray="5 5"
-              strokeWidth={isMobile ? 1 : 2}
-              opacity={0.7}
-            />
-
-            {(dataSeparation || separateByPosition).map((obj: any) => (
-              <Scatter key={obj.label} name={obj.label} data={getElementsWithXP().filter(obj.filter)} fill={obj.fill}>
-                <LabelList dataKey="web_name" position="left" />
-              </Scatter>
-            ))}
-          </ScatterChart>
-        </ResponsiveContainer>
+      <CardContent className="space-y-3">
+        <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+          <label className="text-sm">X axis
+            <select className="flex h-10 w-full rounded-md border border-input bg-background px-2 text-sm" value={xAxis} onChange={event => setXAxis(event.target.value as MetricKey)}>
+              {METRICS.map(metric => <option key={metric.key} value={metric.key}>{metric.label}</option>)}
+            </select>
+          </label>
+          <label className="text-sm">Y axis
+            <select className="flex h-10 w-full rounded-md border border-input bg-background px-2 text-sm" value={yAxis} onChange={event => setYAxis(event.target.value as MetricKey)}>
+              {METRICS.map(metric => <option key={metric.key} value={metric.key}>{metric.label}</option>)}
+            </select>
+          </label>
+          <label className="text-sm">Position
+            <select className="flex h-10 w-full rounded-md border border-input bg-background px-2 text-sm" value={position} onChange={event => setPosition(Number(event.target.value))}>
+              <option value={0}>All</option>{POSITIONS.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}
+            </select>
+          </label>
+          <label className="text-sm">Min. minutes
+            <input className="flex h-10 w-full rounded-md border border-input bg-background px-2 text-sm" type="number" min="0" step="90" value={minMinutes} onChange={event => setMinMinutes(Math.max(0, Number(event.target.value) || 0))} />
+          </label>
+        </div>
+        <p className="text-xs text-muted-foreground">{plotted.length} players · Per-90 stats require minutes. xP is an estimate, not actual GW points.</p>
+        {incompleteData && <p className="text-xs text-amber-700">Some form or historical data is unavailable; xP uses available data.</p>}
+        {plotted.length === 0 ? <p className="py-8 text-center text-sm">No data for these filters.</p> : (
+          <div className="h-[320px] w-full md:h-[500px]">
+            <ResponsiveContainer width="100%" height="100%">
+              <ScatterChart margin={{ top: 10, right: 20, bottom: 30, left: 10 }}>
+                <CartesianGrid strokeDasharray="3 3" opacity={0.3} />
+                <XAxis type="number" dataKey={xAxis} name={metricLabel(xAxis)} domain={["auto", "auto"]} label={{ value: metricLabel(xAxis), position: "insideBottom", offset: -15 }} />
+                <YAxis type="number" dataKey={yAxis} name={metricLabel(yAxis)} domain={["auto", "auto"]} width={50} label={{ value: metricLabel(yAxis), angle: -90, position: "insideLeft" }} />
+                <Tooltip cursor={{ strokeDasharray: "3 3" }} content={({ active, payload }) => {
+                  const player = payload?.[0]?.payload as ChartPlayer | undefined;
+                  if (!active || !player) return null;
+                  return <div className="rounded border bg-background p-2 text-xs shadow"><p className="font-semibold">{player.web_name}</p><p>{metricLabel(xAxis)}: {player[xAxis]?.toFixed(2)}</p><p>{metricLabel(yAxis)}: {player[yAxis]?.toFixed(2)}</p></div>;
+                }} />
+                <Legend verticalAlign="top" />
+                {POSITIONS.filter(item => !position || position === item.id).map(item => (
+                  <Scatter key={item.id} name={item.label} data={plotted.filter(player => player.element_type === item.id)} fill={item.color} />
+                ))}
+              </ScatterChart>
+            </ResponsiveContainer>
+          </div>
+        )}
       </CardContent>
     </Card>
-
   );
-}
-
-export default AppScatterPlot;
-
-const LoaderContainer = () => {
-  const isMobile = useIsMobile();
-  return (
-    <Card className="w-full">
-      <CardHeader>
-        <CardTitle className={isMobile ? "text-lg" : "text-xl"}>Loading...</CardTitle>
-        <CardDescription className={isMobile ? "text-sm" : "text-base"}>
-          Point per game vs Expected points
-        </CardDescription>
-      </CardHeader>
-      <CardContent className={`${isMobile ? 'h-[300px]' : 'h-[400px]'} flex items-center justify-center`}>
-        <div className={`animate-spin rounded-full border-b-2 border-gray-900 ${isMobile ? 'h-16 w-16' : 'h-32 w-32'}`}></div>
-      </CardContent>
-    </Card>
-  )
 }

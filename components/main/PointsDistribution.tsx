@@ -5,9 +5,9 @@ import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } f
 import { useIsMobile } from "@/hooks/use-mobile"
 // import type { Element } from "@/lib/bootstrap-type"
 // import { api } from "@/trpc/react"
-import { CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, XAxis, YAxis } from "recharts"
+import { CartesianGrid, Legend, Line, LineChart, XAxis, YAxis } from "recharts"
 import useBootstrap from "../../hooks/use-bootstrap"
-import { Element } from "../../models/bootstrap"
+import { generateDistribution } from "@/utils/data-viz"
 
 // Chart configuration with colors for each position
 const chartConfig = {
@@ -28,76 +28,6 @@ const chartConfig = {
         color: "#ff7300",
     },
 } satisfies ChartConfig
-
-type DistributionPoint = {
-    x: string  // Changed from number to string for categories
-    gkp_points?: number
-    def_points?: number
-    mid_points?: number
-    fwd_points?: number
-}
-
-// Simple histogram approach with categorized point ranges
-function generateHistogramData(elements: Element[]): DistributionPoint[] {
-    // Group points by position, filtering only players who actually played (minutes > 0)
-    const gkpPoints = elements
-        .filter((el: Element) => el.element_type === 1 && el.minutes > 0)
-        .map((el: Element) => Number(el.points_per_game) ?? 0)
-    const defPoints = elements
-        .filter((el: Element) => el.element_type === 2 && el.minutes > 0)
-        .map((el: Element) => Number(el.points_per_game) ?? 0)
-    const midPoints = elements
-        .filter((el: Element) => el.element_type === 3 && el.minutes > 0)
-        .map((el: Element) => Number(el.points_per_game) ?? 0)
-    const fwdPoints = elements
-        .filter((el: Element) => el.element_type === 4 && el.minutes > 0)
-        .map((el: Element) => Number(el.points_per_game) ?? 0)
-
-    console.log('Point distributions (players with minutes > 0):', {
-        gkpPoints: gkpPoints.length,
-        defPoints: defPoints.length,
-        midPoints: midPoints.length,
-        fwdPoints: fwdPoints.length
-    })
-
-    // Get total counts for percentage calculation
-    const totalGkp = gkpPoints.length
-    const totalDef = defPoints.length
-    const totalMid = midPoints.length
-    const totalFwd = fwdPoints.length
-
-    // Define categories
-    const categories = [
-        { label: '(0-2)', min: 0, max: 2 },
-        { label: '(2-4)', min: 2, max: 4 },
-        { label: '(4-6)', min: 4, max: 6 },
-        { label: '(6-8)', min: 6, max: 8 },
-        { label: '(8-10)', min: 8, max: 10 },
-        { label: '(>11)', min: 11, max: Infinity },
-    ]
-
-    const result: DistributionPoint[] = []
-
-    categories.forEach(category => {
-        const point: DistributionPoint = { x: category.label }
-
-        // Count players in each category for each position
-        const gkpCount = gkpPoints.filter(p => p >= category.min && p <= category.max).length
-        const defCount = defPoints.filter(p => p >= category.min && p <= category.max).length
-        const midCount = midPoints.filter(p => p >= category.min && p <= category.max).length
-        const fwdCount = fwdPoints.filter(p => p >= category.min && p <= category.max).length
-
-        // Convert to percentages
-        point.gkp_points = totalGkp > 0 ? Math.round((gkpCount / totalGkp) * 100 * 10) / 10 : 0
-        point.def_points = totalDef > 0 ? Math.round((defCount / totalDef) * 100 * 10) / 10 : 0
-        point.mid_points = totalMid > 0 ? Math.round((midCount / totalMid) * 100 * 10) / 10 : 0
-        point.fwd_points = totalFwd > 0 ? Math.round((fwdCount / totalFwd) * 100 * 10) / 10 : 0
-
-        result.push(point)
-    })
-
-    return result
-}
 
 function Skeleton() {
     const isMobile = useIsMobile()
@@ -143,18 +73,16 @@ export default function PointDistribution() {
     if (isLoadingBootstrap) return <Skeleton />
     if (!bootstrap?.elements) return <Skeleton />
 
-    const distributionData = generateHistogramData(bootstrap.elements)
-
-    console.log('Distribution data sample:', distributionData.slice(0, 5))
+    const distributionData = generateDistribution(bootstrap.elements)
 
     return (
         <Card className="w-full">
             <CardHeader>
                 <CardTitle className={isMobile ? "text-lg" : "text-xl"}>
-                    Points Distribution by Category
+                    Points / Game Distribution
                 </CardTitle>
                 <CardDescription className={isMobile ? "text-sm" : "text-base"}>
-                    Distribution of players across performance categories (only players with minutes played)
+                    Share of players per position with minutes played
                 </CardDescription>
             </CardHeader>
             <CardContent className="p-0 sm:p-6">
@@ -162,8 +90,7 @@ export default function PointDistribution() {
                     config={chartConfig}
                     className={`w-full ${isMobile ? 'h-[300px]' : 'h-[400px] md:h-[500px]'}`}
                 >
-                    <ResponsiveContainer width="100%" height="100%">
-                        <LineChart
+                    <LineChart
                             data={distributionData}
                             margin={
                                 isMobile
@@ -237,8 +164,7 @@ export default function PointDistribution() {
                                 name="FWD"
                                 activeDot={isMobile ? { r: 3 } : { r: 4 }}
                             />
-                        </LineChart>
-                    </ResponsiveContainer>
+                    </LineChart>
                 </ChartContainer>
 
                 {/* Mobile Legend - shown below chart on mobile */}

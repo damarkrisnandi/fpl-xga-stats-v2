@@ -31,6 +31,10 @@ Bobot form, menit bermain, probabilitas clean sheet, dan penyesuaian FDR adalah 
 
 Angka untuk gameweek yang telah lewat dihitung ulang menggunakan data yang tersedia **sekarang**, bukan rekaman proyeksi sebelum deadline; jangan gunakan perbandingan historis tersebut untuk mengukur akurasi model. Statistik musim berjalan dapat mencakup pertandingan yang sedang berlangsung. Jadwal yang belum diumumkan dianggap tidak ada fixture, sehingga xP untuk gameweek tersebut nol. Musim arsip saat ini dikonfigurasi melalui `previousSeason` di `utils/index.ts`.
 
+## Data Viz
+
+Choose the X and Y metrics, position, and minimum minutes to compare players. Options include points, price, ownership, xP, xG, xA, xGI, xGC, clean sheets, saves, bonus, and defensive contribution. xP3 is the sum of up to three upcoming gameweeks. Per-90 metrics require minutes played. The distribution chart shows points per game by position; each player belongs to one range.
+
 ## Pemeriksaan
 
 ```bash
@@ -40,4 +44,4 @@ npx tsc --noEmit
 npm run build
 ```
 
-`npm test` menggunakan test runner bawaan Node.js dan mewajibkan cakupan minimal 80% baris dan cabang untuk **modul xP, pemilihan gameweek, pengurutan susunan, suggested transfer, dan cache**, bukan seluruh aplikasi. Pengujian juga memeriksa hasil optimisasi wildcard dan starting eleven.
+`npm test` menggunakan test runner bawaan Node.js dan mewajibkan cakupan minimal 80% baris dan cabang untuk **modul xP, pemilihan gameweek, pengurutan susunan, suggested transfer, data visualization, dan cache**, bukan seluruh aplikasi. Pengujian juga memeriksa hasil optimisasi wildcard dan starting eleven.
