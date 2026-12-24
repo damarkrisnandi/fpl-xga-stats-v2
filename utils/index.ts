@@ -9,6 +9,7 @@ import type { LiveEvent } from "@/models/live-event";
 import type { PickData, PlayerPicked } from "@/models/picks";
 import { solve } from "yalps";
 import { getExpectedPoints } from "./expected-points";
+import { orderLineup } from "./lineup";
 
 export { getExpectedPoints } from "./expected-points";
 
@@ -252,190 +253,72 @@ export const optimizationProcess = ({
   bootstrap,
   bootstrapHistory,
   fixtures,
-  // fixturesHistory,
   last5,
   picksData,
-  deltaEvent
+  deltaEvent,
 }: {
-  bootstrap: Bootstrap,
-  bootstrapHistory: Bootstrap,
-  fixtures: Fixture[],
-  // fixturesHistory: Fixture[],
-  last5?: LiveEvent[],
-  picksData?: PickData,
-  deltaEvent: number
-}
-): PlayerPicked[] => {
-  const currentEvent = bootstrap.events.find((e) => e.is_current) ?? bootstrap.events[0]
+  bootstrap: Bootstrap;
+  bootstrapHistory: Bootstrap;
+  fixtures: Fixture[];
+  last5?: LiveEvent[];
+  picksData?: PickData;
+  deltaEvent: number;
+}): PlayerPicked[] => {
+  const currentEvent = bootstrap.events.find(event => event.is_current) ?? bootstrap.events[0];
 
   try {
-    let picksData1: PickData;
-    if (!picksData) {
-      picksData1 = {
-        active_chip: null,
-        automatic_subs: [],
-        entry_history: {
-          event: bootstrap.events.find((e) => e.is_current)?.id || 1,
-          points: 0,
-          total_points: 0,
-          rank: 0,
-          rank_sort: 0,
-          overall_rank: 0,
-          percentile_rank: 0,
-          bank: 1000,
-          value: 1000,
-          event_transfers: 0,
-          event_transfers_cost: 0,
-          points_on_bench: 0,
-        },
-        picks: bootstrap.elements.map((el) => ({
-          element: el.id,
-          position: 1,
-          multiplier: 1,
-          is_captain: false,
-          is_vice_captain: false,
-          element_type: el.element_type,
-        })),
-      };
-    } else {
-      picksData1 = picksData;
-    }
-    let model: any = picksOptimizationModel(
-      bootstrap.elements,
-      bootstrapHistory.elements,
-      fixtures,
-      bootstrap.teams,
-      currentEvent,
-      deltaEvent,
-      picksData1,
-      last5
-    );
-    if (!picksData) {
-      model = wildcardOptimizationModel(
-        bootstrap.elements,
-        bootstrapHistory.elements,
-        fixtures,
-        bootstrap.teams,
-        currentEvent,
-        deltaEvent,
-        last5
-      );
-    }
+    const elementsById = new Map(bootstrap.elements.map(element => [element.id, element]));
+    const historyByCode = new Map(bootstrapHistory.elements.map(element => [element.code, element]));
+    let squad = picksData?.picks;
 
-    const solution2 = solve(model);
-    if (!picksData) {
-      picksData1 = {
-        ...picksData1,
-        picks: solution2.variables.map((sol) => {
-          const elementId = Number(sol[0].split("_")[1]);
-          const foundElement = bootstrap.elements.find((e) => e.id === elementId);
-          if (!foundElement) {
-            throw new Error(`Element with id ${elementId} not found`);
-          }
-          return {
-            element: foundElement.id,
-            position: 1,
-            multiplier: 1,
-            is_captain: false,
-            is_vice_captain: false,
-            element_type: foundElement.element_type,
-          };
-        }),
-      };
-    }
-
-    const benched: PlayerPicked[] = picksData
-      ? picksData1.picks
-        .map((p) => {
-          const foundElement = bootstrap.elements.find((el) => el.id === p.element);
-          const foundElementHistory = bootstrapHistory.elements.find((eh) =>
-            foundElement && foundElement.code === eh.code
-          );
-          if (!foundElement) {
-            throw new Error(`Element with id ${p.element} not found`);
-          }
-          return {
-            ...p,
-            multiplier: 0,
-            web_name: foundElement.web_name,
-            xp: getExpectedPoints(
-              foundElement,
-              currentEvent.id,
-              deltaEvent,
-              fixtures,
-              bootstrap.teams,
-              foundElementHistory,
-              last5
-            ),
-          };
-        })
-        .filter(
-          (p) =>
-            !solution2.variables.map((v) => Number(v[0].split("_")[1]))
-              .includes(p.element),
-        )
-      : [];
-
-    const solutionAsObject: PlayerPicked[] = [
-      ...solution2.variables.map((v, idx) => {
-        const elementId = Number(v[0].split("_")[1]);
-        const foundElement = bootstrap.elements.find((e) => e.id === elementId);
-        const foundElementHistory = bootstrapHistory.elements.find((eh) =>
-          foundElement && foundElement.code === eh.code
-        );
-        if (!foundElement) {
-          throw new Error(`Element with id ${elementId} not found`);
-        }
-        return {
-          element: foundElement.id,
-          position: idx + 1,
-          is_captain: false,
-          is_vice_captain: false,
-          multiplier: 1,
-          element_type: foundElement.element_type,
-          xp: getExpectedPoints(
-            foundElement,
-            currentEvent.id,
-            deltaEvent,
-            fixtures,
-            bootstrap.teams,
-            foundElementHistory,
-            last5
-          ),
-        };
-      }),
-      ...benched,
-    ];
-
-    const captaincySolution = solutionAsObject
-      .filter(player => player.multiplier > 0)
-      .toSorted((a, b) => (b.xp || 0) - (a.xp || 0))
-      .slice(0, 2);
-
-    const result = solutionAsObject.map((res, idx) => {
-      const foundElement = bootstrap.elements.find((el) => el.id === res.element);
-      if (!foundElement) {
-        throw new Error(`Element with id ${res.element} not found`);
+    if (!squad) {
+      const draft = solve(wildcardOptimizationModel(
+        bootstrap.elements, bootstrapHistory.elements, fixtures, bootstrap.teams,
+        currentEvent, deltaEvent, last5,
+      ));
+      if (draft.status !== "optimal" || draft.variables.length !== 15) {
+        throw new Error("Unable to select a valid 15-player squad");
       }
+      squad = draft.variables.map(([key]) => {
+        const element = elementsById.get(Number(key.split("_")[1]));
+        if (!element) throw new Error(`Unknown player ${key}`);
+        return {
+          element: element.id, element_type: element.element_type, position: 0,
+          multiplier: 0, is_captain: false, is_vice_captain: false,
+        };
+      });
+    }
+
+    if (squad.length !== 15 || new Set(squad.map(pick => pick.element)).size !== 15) {
+      throw new Error("A valid squad must contain 15 distinct players");
+    }
+    const lineup = solve(picksOptimizationModel(
+      bootstrap.elements, bootstrapHistory.elements, fixtures, bootstrap.teams,
+      currentEvent, deltaEvent, { picks: squad } as PickData, last5,
+    ));
+    if (lineup.status !== "optimal" || lineup.variables.length !== 11) {
+      throw new Error("Unable to select a valid starting eleven");
+    }
+    const starterIds = new Set(lineup.variables.map(([key]) => Number(key.split("_")[1])));
+    const players = squad.map(pick => {
+      const element = elementsById.get(pick.element);
+      if (!element) throw new Error(`Unknown player ${pick.element}`);
       return {
-        ...res,
-        web_name: foundElement.web_name,
-        position: idx + 1,
-        multiplier: captaincySolution[0]?.element === res.element
-          ? 2
-          : res.multiplier,
-        is_captain: captaincySolution[0]?.element === res.element,
-        is_vice_captain: captaincySolution[1]?.element === res.element,
+        ...pick,
+        element_type: element.element_type,
+        web_name: element.web_name,
+        multiplier: starterIds.has(element.id) ? 1 : 0,
+        is_captain: false,
+        is_vice_captain: false,
+        xp: getExpectedPoints(element, currentEvent.id, deltaEvent, fixtures,
+          bootstrap.teams, historyByCode.get(element.code), last5),
       };
     });
-
-
-    return result;
+    return orderLineup(players);
   } catch (error) {
-    console.error('Optimization process failed:', error);
+    console.error("Optimization process failed:", error);
+    return [];
   }
-
-  return [];
 };
 
 /**
