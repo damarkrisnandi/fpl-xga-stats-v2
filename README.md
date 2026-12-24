@@ -4,7 +4,7 @@ Aplikasi analisis Fantasy Premier League untuk melihat statistik pemain, jadwal,
 
 ## Menjalankan proyek
 
-Gunakan Node.js 24 atau lebih baru dan npm:
+Gunakan Node.js 26 dan npm (versi ini juga digunakan untuk deployment di Vercel):
 
 ```bash
 npm ci
