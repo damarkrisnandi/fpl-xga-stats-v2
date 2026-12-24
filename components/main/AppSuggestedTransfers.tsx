@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { ArrowRight, ArrowRightLeft, CalendarDays, ChevronDown, CircleAlert, Info, LoaderCircle, Wallet } from "lucide-react";
 import useTransfers from "@/hooks/use-transfers";
 import type { Bootstrap, Event } from "@/models/bootstrap";
 import type { Fixture } from "@/models/fixture";
@@ -62,8 +63,8 @@ export default function AppSuggestedTransfers({ bootstrap, bootstrapHistory, fix
     return (
       <Card className="w-full mt-2">
         <CardHeader>
-          <CardTitle className="text-lg">Suggested Transfer</CardTitle>
-          <CardDescription>Rekomendasi tidak tersedia: skuad snapshot menggunakan Free Hit dan tidak mewakili skuad setelah chip berakhir. Coba lagi setelah data skuad berikutnya tersedia.</CardDescription>
+          <CardTitle className="flex items-center gap-2 text-lg"><ArrowRightLeft className="h-5 w-5" aria-hidden="true" /> Transfers</CardTitle>
+          <CardDescription>Free Hit squad detected. Check back next GW.</CardDescription>
         </CardHeader>
       </Card>
     );
@@ -72,17 +73,23 @@ export default function AppSuggestedTransfers({ bootstrap, bootstrapHistory, fix
   return (
     <Card className="w-full mt-2">
       <CardHeader>
-        <CardTitle className="text-lg">Suggested Transfer</CardTitle>
-        <CardDescription>
-          Rekomendasi satu transfer berdasarkan selisih xP pemain GW{currentEvent.id + 1}–{lastGW}. Ini bukan perubahan poin starting XI dan belum memperhitungkan kapten, auto-sub, free transfer, atau penalti hit.
-        </CardDescription>
+        <CardTitle className="flex items-center gap-2 text-lg"><ArrowRightLeft className="h-5 w-5" aria-hidden="true" /> Transfers</CardTitle>
+        <CardDescription>One-move picks · Player xP · GW{currentEvent.id + 1}–{lastGW}</CardDescription>
       </CardHeader>
       <CardContent className="space-y-3">
-        <p className="text-xs text-muted-foreground">Skuad dan bank berasal dari snapshot GW{picks.entry_history.event}. Periksa transfer setelah deadline serta chip Free Hit di FPL. Rekomendasi hanya simulasi dan tidak mengirim transfer.</p>
+        <details className="text-xs text-muted-foreground">
+          <summary className="flex cursor-pointer items-center gap-1"><Info className="h-4 w-4" aria-hidden="true" /> Notes <ChevronDown className="h-3 w-3" aria-hidden="true" /></summary>
+          <ul className="mt-1 list-disc space-y-1 pl-5">
+            <li>GW{picks.entry_history.event} squad and bank; check FPL for updates.</li>
+            <li>Sell prices may be estimates. Confirm them in FPL.</li>
+            <li>Player xP excludes lineups, captaincy, subs and hits.</li>
+            <li>Preview only; no transfers are sent.</li>
+          </ul>
+        </details>
         <div className="grid gap-3 sm:grid-cols-3">
-          <label className="text-sm">Pemain keluar
+          <label className="text-sm">Sell
             <select className="flex h-10 w-full rounded-md border border-input bg-background px-3 text-sm" value={selectedPlayer} onChange={event => { setSelectedPlayer(event.target.value); setSaleInput(""); }}>
-              <option value="">Semua pemain</option>
+              <option value="">All players</option>
               {picks.picks.map(pick => {
                 const player = bootstrap.elements.find(element => element.id === pick.element);
                 return player ? <option key={pick.element} value={player.id}>{player.web_name} ({positionMapping(player.element_type)})</option> : null;
@@ -92,23 +99,22 @@ export default function AppSuggestedTransfers({ bootstrap, bootstrapHistory, fix
           <label className="text-sm">Bank (£m)
             <Input value={bankInput} inputMode="decimal" onChange={event => setBankInput(event.target.value)} aria-invalid={bank === null} />
           </label>
-          <label className="text-sm">Harga jual FPL (£m, opsional)
-            <Input value={saleInput} disabled={!selectedPlayer} inputMode="decimal" placeholder="Pilih pemain" onChange={event => setSaleInput(event.target.value)} aria-invalid={invalidSale} />
+          <label className="text-sm">Sell price (£m, optional)
+            <Input value={saleInput} disabled={!selectedPlayer} inputMode="decimal" placeholder="Select player" onChange={event => setSaleInput(event.target.value)} aria-invalid={invalidSale} />
           </label>
         </div>
-        <p className="text-xs text-muted-foreground">Harga jual bertanda estimasi dihitung dari riwayat transfer atau harga awal musim dan bisa tidak akurat, terutama setelah Free Hit. Pilih pemain dan masukkan harga jual aktual dari FPL untuk memastikannya.</p>
-        {bank === null || invalidSale ? <p className="text-sm text-red-700">Masukkan angka dengan maksimal satu desimal; harga jual tidak boleh melebihi harga pemain saat ini.</p> :
-          isLoadingTransfers ? <p className="text-sm">Memuat riwayat transfer...</p> : suggestions.length === 0 ?
-            <p className="text-sm">Tidak ada peningkatan xP yang memenuhi batas posisi, anggaran, dan tiga pemain per klub.</p> :
+        {bank === null || invalidSale ? <p className="flex items-center gap-1 text-sm text-red-700"><CircleAlert className="h-4 w-4" aria-hidden="true" /> Use one decimal. Sell price must not exceed current price.</p> :
+          isLoadingTransfers ? <p className="flex items-center gap-1 text-sm"><LoaderCircle className="h-4 w-4 animate-spin" aria-hidden="true" /> Loading...</p> : suggestions.length === 0 ?
+            <p className="text-sm">No valid xP upgrades found.</p> :
             <ul className="space-y-2">
               {suggestions.map(item => <li key={`${item.outgoing.id}-${item.incoming.id}`} className="bg-slate-100 p-3 text-sm">
-                <p className="font-semibold">{item.outgoing.web_name} → {item.incoming.web_name} ({positionMapping(item.incoming.element_type)}){item.incoming.status === "d" ? " · diragukan" : ""}</p>
-                <p>xP {item.outgoingXP.toFixed(2)} → {item.incomingXP.toFixed(2)} (+{item.improvement.toFixed(2)}) · Harga masuk £{(item.incoming.now_cost / 10).toFixed(1)}m</p>
-                <p className="text-xs text-muted-foreground">Jadwal {item.incoming.web_name}: {fixtureSummary(item.incoming.team)}</p>
-                <p className="text-xs text-muted-foreground">Harga jual £{(item.sellingPrice / 10).toFixed(1)}m{item.sellingPriceEstimated ? " (estimasi)" : ""} · Sisa bank £{(item.bankAfter / 10).toFixed(1)}m</p>
+                <p className="flex flex-wrap items-center gap-1 font-semibold">{item.outgoing.web_name} <ArrowRight className="h-4 w-4" aria-label="to" /> {item.incoming.web_name} ({positionMapping(item.incoming.element_type)}){item.incoming.status === "d" ? " · Doubtful" : ""}</p>
+                <p>xP {item.outgoingXP.toFixed(2)} → {item.incomingXP.toFixed(2)} (+{item.improvement.toFixed(2)}) · Buy £{(item.incoming.now_cost / 10).toFixed(1)}m</p>
+                <p className="flex items-center gap-1 text-xs text-muted-foreground"><CalendarDays className="h-4 w-4 shrink-0" aria-label="Fixtures" /> {fixtureSummary(item.incoming.team)}</p>
+                <p className="flex items-center gap-1 text-xs text-muted-foreground"><Wallet className="h-4 w-4 shrink-0" aria-label="Budget" /> Sell £{(item.sellingPrice / 10).toFixed(1)}m{item.sellingPriceEstimated ? " (est.)" : ""} · Bank £{(item.bankAfter / 10).toFixed(1)}m</p>
               </li>)}
             </ul>}
-        {errorTransfers && <p className="text-xs text-amber-700">Riwayat transfer tidak tersedia; harga jual otomatis memakai estimasi harga awal musim.</p>}
+        {errorTransfers && <p className="flex items-center gap-1 text-xs text-amber-700"><CircleAlert className="h-4 w-4" aria-hidden="true" /> No transfer history. Sell prices are estimates.</p>}
       </CardContent>
     </Card>
   );
